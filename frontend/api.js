@@ -3,7 +3,16 @@ const API_BASE = "http://127.0.0.1:8000";
 let TOKEN = sessionStorage.getItem("token") || null;
 
 
+// Generate headers for authenticated API requests
+function getAuthHeaders() {
+    return {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${TOKEN}`
+    };
+}
 
+
+// Login
 async function apiLogin(username, password) {
 
     const formData = new URLSearchParams();
@@ -31,11 +40,9 @@ async function apiLogin(username, password) {
     const data = await response.json();
 
 
+    // Save JWT token
     TOKEN = data.access_token;
-
     sessionStorage.setItem("token", TOKEN);
-    console.log(username, password);
-    console.log(formData.toString());
 
 
     return data;
@@ -48,9 +55,7 @@ async function apiGetInstruments() {
 
     const response = await fetch(`${API_BASE}/instruments`, {
         method: "GET",
-        headers: {
-            "Authorization": `Bearer ${TOKEN}`
-        }
+        headers: getAuthHeaders()
     });
 
     console.log("Status:", response.status);
