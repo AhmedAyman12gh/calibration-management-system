@@ -1,44 +1,4 @@
 console.log("app.js loaded");
-async function doLogin(){
-
-  const un = $('#login-user').value.trim();
-  const pw = $('#login-pass').value;
-
-  const alert = $('#login-alert');
-
-  const show = m => {
-    alert.textContent = m;
-    alert.classList.add('show');
-  };
-
-
-  if(!un || !pw)
-    return show('Enter user ID and password.');
-
-
-  try {
-
-    await apiLogin(un, pw);
-
-
-    SESSION = {
-      last: Date.now()
-    };
-
-
-    alert.classList.remove('show');
-    $('#login-pass').value = '';
-
-    enterApp();
-
-
-  } catch(error) {
-
-    show('Sign-in failed. Check your credentials.');
-
-  }
-
-}
 
 async function doLogin(){
 

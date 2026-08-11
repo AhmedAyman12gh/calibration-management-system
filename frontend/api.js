@@ -51,13 +51,75 @@ async function apiLogin(username, password) {
 
 
 async function apiGetInstruments() {
-    console.log("TOKEN:", TOKEN);
-
-    const response = await fetch(`${API_BASE}/instruments`, {
+    const response = await fetch(`${API_BASE}/instruments/`, {
         method: "GET",
         headers: getAuthHeaders()
     });
 
-    console.log("Status:", response.status);
-    console.log("Response:", await response.text());
+    if (!response.ok) {
+        throw new Error(`Failed to fetch instruments: ${response.status}`);
+    }
+
+    return await response.json();
+}
+
+
+async function apiGetInstrument(id) {
+    const response = await fetch(`${API_BASE}/instruments/${id}`, {
+        method: "GET",
+        headers: getAuthHeaders()
+    });
+
+    if (!response.ok) {
+        throw new Error(`Failed to fetch instrument: ${response.status}`);
+    }
+
+    return await response.json();
+}
+
+
+async function apiCreateInstrument(data) {
+    const response = await fetch(`${API_BASE}/instruments/`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data)
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to create instrument");
+    }
+
+    return await response.json();
+}
+
+
+async function apiUpdateInstrument(id, data) {
+    const response = await fetch(`${API_BASE}/instruments/${id}`, {
+        method: "PATCH",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(data)
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to update instrument");
+    }
+
+    return await response.json();
+}
+
+
+async function apiDeleteInstrument(id) {
+    const response = await fetch(`${API_BASE}/instruments/${id}`, {
+        method: "DELETE",
+        headers: getAuthHeaders()
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.detail || "Failed to delete instrument");
+    }
+
+    return await response.json();
 }
