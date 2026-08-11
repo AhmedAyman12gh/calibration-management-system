@@ -774,32 +774,42 @@ async function seedIfEmpty(){
   for(const s of DB.standards)await logAudit('STANDARD_CREATED',{entity:'Standard',entityId:s.stdId,newValue:s.name,details:'Reference standard registered \u2014 traceable to '+s.traceableTo+', cert '+s.certNo});
 }
 
-// async function doLogin(){
-//   const un=$('#login-user').value.trim(), pw=$('#login-pass').value;
-//   const alert=$('#login-alert');const show=m=>{alert.textContent=m;alert.classList.add('show')};
-//   if(!un||!pw)return show('Enter user ID and password.');
-//   const u=DB.users.find(x=>x.username.toLowerCase()===un.toLowerCase());
-//   if(!u||!u.active){await logAudit('LOGIN_FAILED',{entity:'User',entityId:un,details:!u?'Unknown user ID':'Account deactivated'});
-//     return show('Sign-in failed. Check your credentials or contact the administrator.')}
-//   if(u.lockedUntil&&new Date(u.lockedUntil)>new Date()){
-//     await logAudit('LOGIN_FAILED',{entity:'User',entityId:u.username,details:'Attempt while account locked'});
-//     return show('Account locked after repeated failed attempts. Try again later or ask an administrator to unlock.')}
-//   const h=await hashPassword(pw,u.salt);
-//   if(h!==u.hash){
-//     u.failed=(u.failed||0)+1;
-//     let det='Wrong password (attempt '+u.failed+' of 5)';
-//     if(u.failed>=5){u.lockedUntil=new Date(Date.now()+15*60000).toISOString();u.failed=0;
-//       await saveDB();await logAudit('LOGIN_FAILED',{entity:'User',entityId:u.username,details:'Wrong password'});
-//       await logAudit('ACCOUNT_LOCKED',{entity:'User',entityId:u.username,details:'Locked 15 min after 5 consecutive failed attempts'});
-//       return show('Account locked for 15 minutes after 5 failed attempts.')}
-//     await saveDB();await logAudit('LOGIN_FAILED',{entity:'User',entityId:u.username,details:det});
-//     return show('Sign-in failed. Check your credentials.')}
-//   u.failed=0;u.lockedUntil=null;u.lastLogin=new Date().toISOString();await saveDB();
-//   SESSION={userId:u.id,last:Date.now()};
-//   await logAudit('LOGIN',{entity:'User',entityId:u.username});
-//   alert.classList.remove('show');$('#login-pass').value='';
-//   if(u.mustChange){openChangePassword(true)}else{enterApp()}
-// }
+async function doLogin() {
+    const un = $('#login-user').value.trim();
+    const pw = $('#login-pass').value;
+
+    const alert = $('#login-alert');
+
+    const show = m => {
+        alert.textContent = m;
+        alert.classList.add('show');
+    };
+
+    if (!un || !pw)
+        return show('Enter user ID and password.');
+
+    try {
+        const data = await apiLogin(un, pw);
+
+        SESSION = {
+            role: data.role,
+            mustChange: data.mustChange,
+            last: Date.now()
+        };
+
+        alert.classList.remove('show');
+        $('#login-pass').value = '';
+
+        if (data.mustChange) {
+            openChangePassword(true);
+        } else {
+            enterApp();
+        }
+
+    } catch (error) {
+        show('Sign-in failed. Check your credentials.');
+    }
+}
 async function doLogout(kind){
   const u=curUser();
   if(u)await logAudit(kind==='timeout'?'SESSION_TIMEOUT':'LOGOUT',{entity:'User',entityId:u.username,
@@ -1298,9 +1308,10 @@ function vDashboard(){
 
 /* ---------- Instruments ---------- */
 const INS_FILTER={q:'',system:'',status:'',type:''};
-function vInstruments(){
-  const systems=[...new Set(DB.instruments.map(i=>i.system))];
-  const list=DB.instruments.filter(i=>{
+async function vInstruments() {
+  const instruments = await apiGetInstruments();
+  const systems=[...new Set(instruments.map(i=>i.system))];
+  const list=instruments.filter(i=>{
     const s=statusOf(i);
     if(INS_FILTER.status&&s!==INS_FILTER.status)return false;
     if(!INS_FILTER.status&&!i.active)return false;
@@ -1309,7 +1320,7 @@ function vInstruments(){
     if(INS_FILTER.q){const q=INS_FILTER.q.toLowerCase();
       if(!(i.tag+' '+i.name+' '+(i.serial||'')).toLowerCase().includes(q))return false}
     return true;
-  }).sort((a,b)=>a.srNo-b.srNo);
+  }).sort((a,b)=>a.id-b.id);
   $('#view-root').innerHTML=`
     <div class="toolbar no-print">
       <input type="search" id="f-q" placeholder="Search tag, name, serial…" value="${esc(INS_FILTER.q)}">
@@ -1320,7 +1331,7 @@ function vInstruments(){
         ${['Internal','External'].map(t=>`<option ${INS_FILTER.type===t?'selected':''}>${t}</option>`).join('')}</select>
       ${can.addInstr()?'<button class="btn btn-primary btn-sm" id="btn-add-ins">+ Add instrument</button>':''}
       <button class="btn btn-ghost btn-sm" id="btn-csv">Export CSV</button>
-      <span class="count">${list.length} shown / ${DB.instruments.length} total</span>
+      <span class="count">${list.length} shown / ${instruments.length} total</span>
     </div>
     <div class="tbl-wrap"><table class="tbl">
       <thead><tr><th>#</th><th>Tag no.</th><th>Instrument</th><th>System</th><th>Serial</th><th>Cal. date</th><th>Due date</th><th>Type</th><th>Status</th></tr></thead>
@@ -3501,17 +3512,16 @@ function openModal(html,opt){
 function closeModal(){const r=$('#modal-root');r.classList.remove('on');r.innerHTML='';r.onclick=null}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#modal-root').classList.contains('on'))closeModal()});
 
-// (async function init(){
-//   paintLogos();
-//   await seedIfEmpty();
-//   refreshSeedHint();
-//   $('#login-btn').onclick=doLogin;
-//   $('#login-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
-//   $('#login-user').addEventListener('keydown',e=>{if(e.key==='Enter')$('#login-pass').focus()});
-//   $('#logout-btn').onclick=()=>doLogout();
-// })();
+(async function init(){
+  paintLogos();
+  await seedIfEmpty();
+  refreshSeedHint();
+  $('#login-btn').onclick=doLogin;
+  $('#login-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin()});
+  $('#login-user').addEventListener('keydown',e=>{if(e.key==='Enter')$('#login-pass').focus()});
+  $('#logout-btn').onclick=()=>doLogout();
+})();
 </script>
 <script src="api.js"></script>
-<script src="app.js"></script>
 </body>
 </html>
